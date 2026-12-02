@@ -1,11 +1,11 @@
 (() => {
   "use strict";
-  const TOTAL = 50;
   const STORAGE_KEY = "obstetricia-academica-v1";
-  const TOPICS = [...new Set(window.QUESTION_BANK.map((q) => q.topic))];
+  const BANKS = { theory: window.QUESTION_BANK, cases: window.CASE_BANK };
   const $ = (id) => document.getElementById(id);
-  const screens = { welcome: $("welcome"), exam: $("exam"), results: $("results") };
+  const screens = { welcome: $("welcome"), modeChoice: $("mode-choice"), exam: $("exam"), results: $("results") };
   let state = null;
+  let pendingName = "";
 
   function shuffle(items) {
     const result = [...items];
@@ -24,7 +24,11 @@
   function readSaved() {
     try {
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (data && typeof data.name === "string" && Array.isArray(data.ids) && data.ids.length === TOTAL && data.answers && Number.isInteger(data.current)) return data;
+      if (!data || typeof data.name !== "string" || !Array.isArray(data.ids) || !data.answers || !Number.isInteger(data.current)) return null;
+      if (!data.mode) data.mode = "theory"; // Compatibilidad con intentos guardados por la versión anterior.
+      const bank = BANKS[data.mode];
+      if (!bank || data.ids.length !== bank.length || data.ids.some((id) => !bank.some((q) => q.id === id))) return null;
+      return data;
     } catch (_) { /* Datos antiguos o almacenamiento bloqueado. */ }
     return null;
   }
@@ -34,19 +38,25 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function questionAt(index) { return window.QUESTION_BANK.find((question) => question.id === state.ids[index]); }
-  function answeredCount() { return Object.keys(state.answers).length; }
+  function total() { return state.ids.length; }
+  function activeBank() { return BANKS[state.mode]; }
+  function questionAt(index) { return activeBank().find((question) => question.id === state.ids[index]); }
+  function answerFor(id) { return state.answers[id]; }
+  function isAnswered(id) { return state.mode === "theory" ? answerFor(id) !== undefined : Boolean(answerFor(id)?.revealed); }
+  function answeredCount() { return state.ids.filter(isAnswered).length; }
+  function topics() { return [...new Set(activeBank().map((q) => q.topic))]; }
 
-  function start(name) {
+  function start(name, mode) {
     const prior = readSaved();
-    if (prior && prior.name === name && !prior.completed) {
+    if (prior && prior.name === name && prior.mode === mode && !prior.completed) {
       state = prior;
     } else {
-      state = { name, ids: shuffle(window.QUESTION_BANK).slice(0, TOTAL).map((q) => q.id), answers: {}, current: 0, completed: false };
+      state = { name, mode, ids: shuffle(BANKS[mode]).map((q) => q.id), answers: {}, current: 0, completed: false };
       save();
     }
     showScreen("exam");
     renderQuestion();
+    $("question-stem").focus();
   }
 
   function renderGrid() {
@@ -56,31 +66,61 @@
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = String(index + 1);
-      button.setAttribute("aria-label", `Ir a la pregunta ${index + 1}${state.answers[id] !== undefined ? ", respondida" : ", sin responder"}`);
+      button.setAttribute("aria-label", `Ir a la pregunta ${index + 1}${isAnswered(id) ? ", respondida" : ", sin responder"}`);
       if (index === state.current) { button.classList.add("current"); button.setAttribute("aria-current", "step"); }
-      if (state.answers[id] !== undefined) button.classList.add("done");
-      button.addEventListener("click", () => { state.current = index; save(); renderQuestion(); });
+      if (isAnswered(id)) button.classList.add("done");
+      button.addEventListener("click", () => { state.current = index; save(); renderQuestion(); $("question-stem").focus(); });
       grid.append(button);
     });
   }
 
   function renderQuestion() {
     const index = state.current;
+    const count = total();
     const question = questionAt(index);
-    const chosen = state.answers[question.id];
-    const isLocked = chosen !== undefined;
+    const answer = answerFor(question.id);
+    const isCase = state.mode === "cases";
+    const isAnsweredNow = isAnswered(question.id);
     $("greeting-name").textContent = state.name.split(/\s+/)[0];
-    $("progress-text").textContent = `Pregunta ${index + 1} de ${TOTAL}`;
-    $("answered-text").textContent = `${answeredCount()} respondidas`;
+    $("exam-mode-label").textContent = isCase ? "CASOS CLÍNICOS · DESARROLLO" : "TEORÍA · OPCIÓN MÚLTIPLE";
+    $("progress-text").textContent = `Pregunta ${index + 1} de ${count}`;
+    $("answered-text").textContent = `${answeredCount()} ${isCase ? "desarrollados" : "respondidas"}`;
     $("nav-count").textContent = answeredCount();
-    $("progress-fill").style.width = `${answeredCount() / TOTAL * 100}%`;
+    $("nav-total").textContent = count;
+    $("progress-fill").style.width = `${answeredCount() / count * 100}%`;
+    $("progress-track").setAttribute("aria-valuemax", String(count));
     $("progress-track").setAttribute("aria-valuenow", String(answeredCount()));
-    $("question-number").innerHTML = `PREGUNTA ${String(index + 1).padStart(2, "0")} <span>DE ${TOTAL}</span>`;
+    $("question-number").innerHTML = `PREGUNTA ${String(index + 1).padStart(2, "0")} <span>DE ${count}</span>`;
     $("topic-tag").textContent = question.topic;
     $("level-tag").textContent = question.level;
     $("question-stem").textContent = question.stem;
+    if (isCase) {
+      const scoreState = buildSummary();
+      $("save-note").textContent = `Autoevaluación: ${scoreState.correct}/${scoreState.totalPoints} criterios`;
+    } else $("save-note").textContent = "Avance guardado automáticamente";
 
     const options = $("answer-options");
+    const caseResponse = $("case-response");
+    options.classList.toggle("hidden", isCase);
+    caseResponse.classList.toggle("hidden", !isCase);
+    $("feedback").classList.toggle("hidden", isCase || !isAnsweredNow);
+    if (isCase) {
+      renderCaseResponse(question, answer);
+    } else {
+      renderTheoryOptions(question, answer);
+    }
+
+    $("previous-question").disabled = index === 0;
+    $("next-question").classList.toggle("hidden", index === count - 1);
+    $("finish-exam").classList.toggle("hidden", index !== count - 1);
+    $("finish-exam").disabled = answeredCount() < count;
+    $("next-question").disabled = !isAnsweredNow;
+    renderGrid();
+  }
+
+  function renderTheoryOptions(question, chosen) {
+    const options = $("answer-options");
+    const isLocked = chosen !== undefined;
     options.classList.toggle("locked", isLocked);
     options.replaceChildren(Object.assign(document.createElement("legend"), { className: "sr-only", textContent: "Selecciona una respuesta" }));
     question.options.forEach((option, optionIndex) => {
@@ -106,7 +146,6 @@
     });
 
     const feedback = $("feedback");
-    feedback.classList.toggle("hidden", !isLocked);
     feedback.className = `feedback ${isLocked ? (chosen === question.answer ? "is-correct" : "is-incorrect") : "hidden"}`;
     if (isLocked) {
       const title = document.createElement("h3");
@@ -116,18 +155,47 @@
       feedback.replaceChildren(title, explanation);
       feedback.setAttribute("aria-label", title.textContent);
     } else feedback.replaceChildren();
+  }
 
-    $("previous-question").disabled = index === 0;
-    $("next-question").classList.toggle("hidden", index === TOTAL - 1);
-    $("finish-exam").classList.toggle("hidden", index !== TOTAL - 1);
-    $("finish-exam").disabled = answeredCount() < TOTAL;
-    $("next-question").disabled = !isLocked;
-    renderGrid();
+  function renderCaseResponse(question, answer) {
+    const savedAnswer = answer || { text: "", revealed: false, checks: [] };
+    const textarea = $("case-text");
+    textarea.value = savedAnswer.text || "";
+    textarea.readOnly = Boolean(savedAnswer.revealed);
+    $("reveal-case").classList.toggle("hidden", Boolean(savedAnswer.revealed));
+    $("reveal-case").disabled = (savedAnswer.text || "").trim().length < 15;
+    $("case-response-hint").textContent = savedAnswer.revealed
+      ? "Compara tu respuesta con cada criterio y marca los elementos que incluiste."
+      : "Redacta primero tu respuesta (al menos 15 caracteres). La pauta no califica automáticamente el texto.";
+    const review = $("case-review");
+    review.classList.toggle("hidden", !savedAnswer.revealed);
+    if (!savedAnswer.revealed) return;
+    $("case-model-answer").textContent = question.model;
+    const root = $("case-rubric-items");
+    root.replaceChildren();
+    question.rubric.forEach((criterion, index) => {
+      const label = document.createElement("label");
+      label.className = "rubric-item";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = Boolean(savedAnswer.checks?.[index]);
+      input.setAttribute("aria-label", criterion);
+      input.addEventListener("change", () => {
+        const current = answerFor(question.id);
+        current.checks[index] = input.checked;
+        save();
+        updateCaseScore();
+      });
+      const text = document.createElement("span");
+      text.textContent = criterion;
+      label.append(input, text);
+      root.append(label);
+    });
   }
 
   function selectAnswer(choice) {
     const question = questionAt(state.current);
-    if (state.answers[question.id] !== undefined) return;
+    if (answerFor(question.id) !== undefined) return;
     state.answers[question.id] = choice;
     save();
     renderQuestion();
@@ -135,8 +203,13 @@
     $("feedback").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
+  function updateCaseScore() {
+    const summary = buildSummary();
+    $("save-note").textContent = `Autoevaluación: ${summary.correct}/${summary.totalPoints} criterios`;
+  }
+
   function goTo(index) {
-    if (index < 0 || index >= TOTAL) return;
+    if (index < 0 || index >= total()) return;
     state.current = index;
     save();
     renderQuestion();
@@ -144,39 +217,59 @@
   }
 
   function finish() {
-    if (answeredCount() !== TOTAL) return;
+    if (answeredCount() !== total()) return;
     state.completed = true;
     save();
     const summary = buildSummary();
     $("result-name").textContent = state.name.split(/\s+/)[0];
     $("score-correct").textContent = summary.correct;
+    $("score-total").textContent = summary.totalPoints;
     $("score-percent").textContent = `${summary.percent}%`;
     $("correct-stat").textContent = summary.correct;
-    $("reinforce-stat").textContent = TOTAL - summary.correct;
+    $("reinforce-stat").textContent = summary.totalPoints - summary.correct;
     $("correct-line").style.width = `${summary.percent}%`;
     $("reinforce-line").style.width = `${100 - summary.percent}%`;
     $("score-ring").style.background = `conic-gradient(var(--plum) ${summary.percent * 3.6}deg,#e9e1e8 ${summary.percent * 3.6}deg)`;
-    $("score-message").textContent = summary.percent >= 85 ? "Tienes una base sólida; mantén el repaso de los casos más complejos." : summary.percent >= 65 ? "Vas construyendo una buena base. Refuerza los bloques con menor puntaje." : "Usa el mapa de temas para organizar un repaso y vuelve a intentarlo.";
+    $("score-percent-label").textContent = state.mode === "cases" ? "autoevaluación" : "aciertos";
+    $("correct-label").textContent = state.mode === "cases" ? "CRITERIOS LOGRADOS" : "PREGUNTAS CORRECTAS";
+    $("correct-note").textContent = state.mode === "cases" ? "Elementos de la pauta que identificaste" : "Respuestas correctas";
+    $("reinforce-label").textContent = state.mode === "cases" ? "CRITERIOS POR REPASAR" : "PREGUNTAS POR REPASAR";
+    $("reinforce-note").textContent = state.mode === "cases" ? "Elementos de la pauta no identificados" : "Preguntas respondidas incorrectamente";
+    $("score-message").textContent = state.mode === "cases"
+      ? "Resultado de autoevaluación según los criterios que marcaste; la web no corrige automáticamente tu texto."
+      : summary.percent >= 85 ? "Tienes una base sólida; mantén el repaso de los temas más complejos." : summary.percent >= 65 ? "Vas construyendo una buena base. Refuerza los bloques con menor puntaje." : "Usa el mapa de temas para organizar un repaso y vuelve a intentarlo.";
+    $("result-subtitle").textContent = state.mode === "cases" ? "Compara tus respuestas con la pauta y refuerza los elementos pendientes." : "Cada pregunta es una oportunidad para aprender.";
     renderTopics(summary.byTopic);
     showScreen("results");
   }
 
   function buildSummary() {
     let correct = 0;
-    const byTopic = Object.fromEntries(TOPICS.map((topic) => [topic, { total: 0, correct: 0 }]));
+    let totalPoints = 0;
+    const byTopic = Object.fromEntries(topics().map((topic) => [topic, { total: 0, correct: 0 }]));
     state.ids.forEach((id) => {
-      const q = window.QUESTION_BANK.find((item) => item.id === id);
+      const q = activeBank().find((item) => item.id === id);
       const result = byTopic[q.topic];
-      result.total += 1;
-      if (state.answers[id] === q.answer) { correct += 1; result.correct += 1; }
+      if (state.mode === "theory") {
+        result.total += 1;
+        totalPoints += 1;
+        if (answerFor(id) === q.answer) { correct += 1; result.correct += 1; }
+      } else {
+        const answer = answerFor(id);
+        result.total += q.rubric.length;
+        totalPoints += q.rubric.length;
+        (answer?.checks || []).forEach((checked, index) => {
+          if (checked && index < q.rubric.length) { correct += 1; result.correct += 1; }
+        });
+      }
     });
-    return { correct, percent: Math.round(correct / TOTAL * 100), byTopic };
+    return { correct, totalPoints, percent: totalPoints ? Math.round(correct / totalPoints * 100) : 0, byTopic };
   }
 
   function renderTopics(byTopic) {
     const root = $("topic-bars");
     root.replaceChildren();
-    TOPICS.forEach((topic) => {
+    topics().forEach((topic) => {
       const result = byTopic[topic];
       const percent = result.total ? Math.round(result.correct / result.total * 100) : 0;
       const row = document.createElement("div");
@@ -190,7 +283,7 @@
       const track = document.createElement("div");
       track.className = "topic-row-track";
       track.setAttribute("role", "img");
-      track.setAttribute("aria-label", `${topic}: ${result.correct} correctas de ${result.total}`);
+      track.setAttribute("aria-label", `${topic}: ${result.correct} de ${result.total} ${state.mode === "cases" ? "criterios" : "preguntas"}`);
       const fill = document.createElement("i");
       fill.style.width = `${percent}%`;
       track.append(fill);
@@ -204,7 +297,31 @@
     event.preventDefault();
     const name = $("student-name").value.trim();
     if (!name) { $("student-name").focus(); return; }
-    start(name);
+    pendingName = name;
+    $("mode-name").textContent = name.split(/\s+/)[0];
+    showScreen("modeChoice");
+    $("start-theory").focus();
+  });
+  $("start-theory").addEventListener("click", () => start(pendingName || $("student-name").value.trim(), "theory"));
+  $("start-cases").addEventListener("click", () => start(pendingName || $("student-name").value.trim(), "cases"));
+  $("back-to-name").addEventListener("click", () => { showScreen("welcome"); $("student-name").focus(); });
+  $("case-text").addEventListener("input", () => {
+    const question = questionAt(state.current);
+    const current = answerFor(question.id) || { text: "", revealed: false, checks: [] };
+    current.text = $("case-text").value;
+    state.answers[question.id] = current;
+    $("reveal-case").disabled = current.text.trim().length < 15;
+    save();
+  });
+  $("reveal-case").addEventListener("click", () => {
+    const question = questionAt(state.current);
+    const current = answerFor(question.id);
+    if (!current || current.text.trim().length < 15) { $("case-text").focus(); return; }
+    current.revealed = true;
+    current.checks = current.checks || [];
+    save();
+    renderQuestion();
+    $("case-review").focus();
   });
   $("previous-question").addEventListener("click", () => goTo(state.current - 1));
   $("next-question").addEventListener("click", () => goTo(state.current + 1));
@@ -213,6 +330,7 @@
   $("new-exam").addEventListener("click", () => {
     try { localStorage.removeItem(STORAGE_KEY); } catch (_) { /* Sin almacenamiento, se inicia una sesión nueva igualmente. */ }
     state = null;
+    pendingName = "";
     $("student-name").value = "";
     showScreen("welcome");
     $("student-name").focus();
@@ -222,10 +340,13 @@
   const saved = readSaved();
   if (saved && !saved.completed) {
     $("student-name").value = saved.name;
-    $("start-form").querySelector("button").innerHTML = "Continuar simulacro <span aria-hidden=\"true\">→</span>";
-    const hint = $("start-form").querySelector(".field-hint");
-    hint.textContent = `Tienes un simulacro en curso: ${answeredCountFor(saved)}/${TOTAL} respuestas guardadas. Puedes continuar cuando quieras.`;
+    $("start-form").querySelector("button").innerHTML = "Continuar práctica <span aria-hidden=\"true\">→</span>";
+    $("start-form").querySelector(".field-hint").textContent = `Tienes una práctica en curso (${answeredCountFor(saved)}/${saved.ids.length}). Elige la modalidad para continuar.`;
   }
 
-  function answeredCountFor(data) { return Object.keys(data.answers || {}).length; }
+  function answeredCountFor(data) {
+    return data.mode === "cases"
+      ? data.ids.filter((id) => Boolean(data.answers[id]?.revealed)).length
+      : Object.keys(data.answers || {}).length;
+  }
 })();

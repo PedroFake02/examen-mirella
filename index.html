@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f4ef">
-  <meta name="description" content="Practica para tu examen final de Obstetricia con casos clínicos, 50 preguntas aleatorias y retroalimentación inmediata.">
+  <meta name="description" content="Practica teoría de Obstetricia con opción múltiple o desarrolla casos clínicos con una pauta de cotejo.">
   <title>Obstetricia Académica · Simulador</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
   <script src="questions.js" defer></script>
+  <script src="cases.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -27,12 +28,12 @@
       <div class="welcome-copy">
         <div class="eyebrow"><span class="eyebrow-line"></span> TU ESPACIO DE PRÁCTICA</div>
         <h1 id="welcome-title">Prepárate para<br>hacerlo <em>bien.</em></h1>
-        <p class="lead">Entrena con casos clínicos, recibe retroalimentación al instante y llega con más confianza a tu examen de Obstetricia.</p>
+        <p class="lead">Repasa los temas de Obstetricia y practica tu razonamiento clínico con preguntas para desarrollar.</p>
         <form id="start-form" class="start-form">
           <label for="student-name">¿Cómo te llamas?</label>
           <div class="name-row">
             <input id="student-name" name="name" autocomplete="name" maxlength="60" placeholder="Escribe tu nombre" required>
-            <button class="button button-primary" type="submit">Empezar práctica <span aria-hidden="true">→</span></button>
+            <button class="button button-primary" type="submit">Continuar <span aria-hidden="true">→</span></button>
           </div>
           <p class="field-hint">Tu nombre solo se guarda en este dispositivo.</p>
         </form>
@@ -47,29 +48,59 @@
           <div class="hero-stem"></div><div class="hero-ground"></div>
           <div class="mini-spark spark-a">✳</div><div class="mini-spark spark-b">✦</div>
         </div>
-        <div class="visual-card card-stat"><div class="stat-number">50</div><div><strong>preguntas</strong><small>en cada simulacro</small></div><span class="stat-arrow">↗</span></div>
+        <div class="visual-card card-stat"><div class="stat-number">2</div><div><strong>modalidades</strong><small>teoría y casos clínicos</small></div><span class="stat-arrow">↗</span></div>
         <div class="visual-caption">UN PASO A LA VEZ, UN CASO A LA VEZ.</div>
       </aside>
       <div class="welcome-bottom" id="como-funciona">
-        <div class="mini-feature"><span class="feature-number">01</span><div><strong>Practica casos</strong><small>Intermedios y avanzados</small></div></div>
-        <div class="mini-feature"><span class="feature-number">02</span><div><strong>Recibe orientación</strong><small>Respuesta y explicación breve</small></div></div>
-        <div class="mini-feature"><span class="feature-number">03</span><div><strong>Refuerza tus temas</strong><small>Un resumen para seguir mejorando</small></div></div>
+        <div class="mini-feature"><span class="feature-number">01</span><div><strong>Elige modalidad</strong><small>Opción múltiple o desarrollo</small></div></div>
+        <div class="mini-feature"><span class="feature-number">02</span><div><strong>Practica a tu ritmo</strong><small>Retroalimentación con pauta</small></div></div>
+        <div class="mini-feature"><span class="feature-number">03</span><div><strong>Refuerza tus temas</strong><small>Resumen visual al finalizar</small></div></div>
       </div>
+    </section>
+
+    <section id="mode-choice" class="mode-choice screen hidden" aria-labelledby="mode-title">
+      <div class="eyebrow"><span class="eyebrow-line"></span> ELIGE CÓMO PRACTICAR</div>
+      <h1 id="mode-title">¿Qué quieres practicar, <span id="mode-name">estudiante</span>?</h1>
+      <p class="mode-intro">Elige una modalidad para comenzar. Tu avance se guarda en este dispositivo.</p>
+      <div class="mode-cards">
+        <article class="mode-card">
+          <span class="mode-icon" aria-hidden="true">A·B</span>
+          <h2>Teoría · opción múltiple</h2>
+          <p>50 preguntas aleatorias con respuesta correcta y explicación inmediata.</p>
+          <button id="start-theory" class="button button-primary" type="button">Practicar teoría <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="mode-card mode-card-clinical">
+          <span class="mode-icon" aria-hidden="true">✚</span>
+          <h2>Casos clínicos · para desarrollar</h2>
+          <p>18 casos para redactar tu razonamiento, compararlo con una pauta y autoevaluar los elementos clave.</p>
+          <button id="start-cases" class="button button-primary" type="button">Desarrollar casos <span aria-hidden="true">→</span></button>
+        </article>
+      </div>
+      <button id="back-to-name" class="button button-quiet" type="button">← Cambiar nombre</button>
     </section>
 
     <section id="exam" class="exam screen hidden" aria-labelledby="exam-title">
       <div class="exam-heading">
-        <div><div class="eyebrow"><span class="eyebrow-line"></span> SIMULACRO · OBSTETRICIA</div><h1 id="exam-title">Vamos, <span id="greeting-name">estudiante</span>.</h1></div>
+        <div><div class="eyebrow"><span class="eyebrow-line"></span><span id="exam-mode-label">TEORÍA · OPCIÓN MÚLTIPLE</span></div><h1 id="exam-title">Vamos, <span id="greeting-name">estudiante</span>.</h1></div>
         <button class="button button-quiet" id="exit-exam" type="button">Guardar y salir</button>
       </div>
-      <div class="progress-wrap"><div class="progress-label"><span id="progress-text">Pregunta 1 de 50</span><span id="answered-text">0 respondidas</span></div><div id="progress-track" class="progress-track" role="progressbar" aria-label="Progreso de respuestas" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0"><div id="progress-fill"></div></div></div>
+      <div class="progress-wrap"><div class="progress-label"><span id="progress-text">Pregunta 1</span><span id="answered-text">0 respondidas</span></div><div id="progress-track" class="progress-track" role="progressbar" aria-label="Progreso de respuestas" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0"><div id="progress-fill"></div></div></div>
       <div class="exam-layout">
-        <aside class="question-nav"><div class="nav-title"><span>TU RECORRIDO</span><small><b id="nav-count">0</b>/50</small></div><div id="question-grid" class="question-grid" aria-label="Navegación de preguntas"></div><div class="legend"><span><i class="legend-current"></i> Actual</span><span><i class="legend-done"></i> Respondida</span></div></aside>
+        <aside class="question-nav"><div class="nav-title"><span>TU RECORRIDO</span><small><b id="nav-count">0</b>/<span id="nav-total">50</span></small></div><div id="question-grid" class="question-grid" aria-label="Navegación de preguntas"></div><div class="legend"><span><i class="legend-current"></i> Actual</span><span><i class="legend-done"></i> Respondida</span></div></aside>
         <article class="question-card" aria-live="polite">
           <div class="question-meta"><span id="topic-tag" class="topic-tag">Tema</span><span id="level-tag" class="level-tag">Intermedio</span></div>
           <div class="question-number" id="question-number">PREGUNTA 01 <span>DE 50</span></div>
           <h2 id="question-stem" tabindex="-1"></h2>
           <fieldset id="answer-options" class="answer-options"><legend class="sr-only">Selecciona una respuesta</legend></fieldset>
+          <section id="case-response" class="case-response hidden" aria-labelledby="case-response-title">
+            <label id="case-response-title" for="case-text">Desarrolla tu respuesta antes de ver la pauta</label>
+            <textarea id="case-text" rows="7" maxlength="5000" placeholder="Explica tu interpretación, los datos que priorizas y tu conducta inicial..."></textarea>
+            <div class="case-response-actions"><span id="case-response-hint">La pauta no califica automáticamente el texto; tú marcarás los criterios que incluiste.</span><button id="reveal-case" class="button button-primary" type="button">Comparar con la pauta <span aria-hidden="true">→</span></button></div>
+            <div id="case-review" class="case-review hidden" aria-live="polite" tabindex="-1">
+              <h3 tabindex="-1">Respuesta orientativa</h3><p id="case-model-answer"></p>
+              <fieldset class="case-rubric"><legend>Marca los elementos que incluiste en tu respuesta</legend><div id="case-rubric-items"></div></fieldset>
+            </div>
+          </section>
           <section id="feedback" class="feedback hidden" aria-live="assertive" tabindex="-1"></section>
           <div class="question-actions"><button id="previous-question" class="button button-quiet" type="button">← Anterior</button><span id="save-note" class="save-note">Avance guardado automáticamente</span><button id="next-question" class="button button-primary" type="button">Siguiente <span aria-hidden="true">→</span></button><button id="finish-exam" class="button button-primary hidden" type="button">Ver resultados <span aria-hidden="true">↗</span></button></div>
         </article>
@@ -79,9 +110,9 @@
     <section id="results" class="results screen hidden" aria-labelledby="results-title">
       <div class="results-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> SIMULACRO COMPLETADO</div><h1 id="results-title">Buen trabajo, <span id="result-name"></span>.</h1><p id="result-subtitle">Cada caso es una oportunidad para aprender.</p></div><button id="new-exam" class="button button-primary" type="button">Nuevo simulacro <span aria-hidden="true">↻</span></button></div>
       <div class="result-grid">
-        <article class="score-card"><div class="score-ring" id="score-ring"><div><strong id="score-percent">0%</strong><small>aciertos</small></div></div><div class="score-copy"><span class="eyebrow">TU RESULTADO</span><h2><span id="score-correct">0</span><small> / 50</small></h2><p id="score-message"></p></div><div class="score-decoration" aria-hidden="true">✦</div></article>
-        <article class="result-stat"><span class="stat-label">PREGUNTAS CORRECTAS</span><strong id="correct-stat">0</strong><small>Buen dominio de estos casos</small><div class="stat-line"><i id="correct-line"></i></div></article>
-        <article class="result-stat"><span class="stat-label">POR REFORZAR</span><strong id="reinforce-stat">0</strong><small>Casos para revisar con calma</small><div class="stat-line warm"><i id="reinforce-line"></i></div></article>
+        <article class="score-card"><div class="score-ring" id="score-ring"><div><strong id="score-percent">0%</strong><small id="score-percent-label">aciertos</small></div></div><div class="score-copy"><span class="eyebrow">TU RESULTADO</span><h2><span id="score-correct">0</span><small> / <span id="score-total">50</span></small></h2><p id="score-message"></p></div><div class="score-decoration" aria-hidden="true">✦</div></article>
+        <article class="result-stat"><span id="correct-label" class="stat-label">PREGUNTAS CORRECTAS</span><strong id="correct-stat">0</strong><small id="correct-note">Buen dominio de estos temas</small><div class="stat-line"><i id="correct-line"></i></div></article>
+        <article class="result-stat"><span id="reinforce-label" class="stat-label">POR REFORZAR</span><strong id="reinforce-stat">0</strong><small id="reinforce-note">Preguntas para revisar con calma</small><div class="stat-line warm"><i id="reinforce-line"></i></div></article>
       </div>
       <div class="topic-results">
         <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> LECTURA POR TEMAS</div><h2>Tu mapa de aprendizaje</h2></div><p>Usa este resumen para decidir<br>qué bloque practicar después.</p></div>

@@ -1,12 +1,13 @@
 # Obstetricia Académica
 
-Simulador estático de examen final de Obstetricia. Incluye 50 casos de opción múltiple de nivel intermedio y avanzado, orden aleatorio, retroalimentación inmediata, avance guardado en el navegador y resumen visual por tema.
+Simulador estático para practicar el examen final de Obstetricia. Al ingresar el nombre, la persona elige entre teoría (50 preguntas de opción múltiple) y casos clínicos (18 ejercicios abiertos). Ambas modalidades mezclan los nueve temas, guardan el avance en el navegador y muestran un resumen por tema.
 
 ## Contenido
 
-- `index.html`, `styles.css`, `app.js` y `questions.js`: aplicación web en español, sin dependencias de servidor ni base de datos.
+- `index.html`, `styles.css`, `app.js`, `questions.js` y `cases.js`: aplicación web en español, sin dependencias de servidor ni base de datos.
 - `Dockerfile` y `nginx.conf`: imagen lista para servir el sitio con Nginx en el puerto `80`.
-- El examen toma las 50 preguntas del banco y las presenta en orden aleatorio. Cada nuevo simulacro cambia el orden.
+- Teoría presenta las 50 preguntas del banco en orden aleatorio y da la respuesta y explicación al marcar una alternativa.
+- Casos clínicos presenta 18 escenarios abiertos en orden aleatorio. La persona redacta su respuesta antes de ver la pauta orientativa y luego marca los criterios que incluyó. El puntaje clínico es una autoevaluación de esa pauta; la aplicación no califica automáticamente el texto.
 - El nombre y el progreso se guardan en `localStorage` del navegador usado. No se envían datos a un servidor.
 
 ## Ejecutar localmente
@@ -24,7 +25,7 @@ Después abre `http://localhost:8080`.
 
 ### 1. Sube estos archivos a un repositorio
 
-Guarda el contenido de esta carpeta `outputs` en el repositorio que conectarás a Dokploy. El `Dockerfile` debe quedar en la raíz del contexto de construcción junto con `index.html`, `styles.css`, `app.js`, `questions.js` y `nginx.conf`.
+Guarda el contenido de esta carpeta `outputs` en el repositorio que conectarás a Dokploy. El `Dockerfile` debe quedar en la raíz del contexto de construcción junto con `index.html`, `styles.css`, `app.js`, `questions.js`, `cases.js` y `nginx.conf`.
 
 ### 2. Crea la aplicación
 
@@ -54,14 +55,14 @@ Haz cambios en los archivos y súbelos al repositorio conectado. Desde Dokploy, 
 
 ## Experiencia y límites
 
-- El simulacro no tiene cronómetro y permite recorrer las preguntas respondidas. Para avanzar de cada pregunta es necesario seleccionar una alternativa.
+- El simulacro no tiene cronómetro y permite recorrer las preguntas. En teoría se debe marcar una alternativa; en los casos se debe escribir una respuesta de al menos 15 caracteres y comparar con la pauta para avanzar.
 - Si cierras la página, puedes continuar el simulacro desde el mismo navegador y dispositivo. Limpiar los datos del navegador borra el progreso.
-- El resumen temático muestra los aciertos sobre las preguntas que tocaron en el intento; usa los bloques con menor porcentaje para organizar el repaso.
+- El resumen temático muestra aciertos en teoría y criterios autoevaluados en casos; usa los bloques con menor porcentaje para organizar el repaso.
 - El material es de estudio y no sustituye guías clínicas vigentes, supervisión docente ni protocolos del establecimiento.
 
 ## Base del contenido
 
-El banco toma como referencia el temario de nueve bloques, los ejemplos de examen y el material didáctico de Obstetricia Patológica y Emergencias compartidos en la conversación. Cuando los umbrales o conductas varían entre guías, la aplicación explicita el criterio diagnóstico utilizado o remite al protocolo local del curso.
+Los bancos toman como referencia el temario de nueve bloques, los ejemplos de examen y el material didáctico de Obstetricia Patológica y Emergencias compartidos en la conversación. Las pautas clínicas son orientativas: cuando los umbrales o conductas varían entre guías, se explicita el criterio usado o se remite al protocolo local del curso.
 
 Referencias de consulta para el enfoque de emergencias y prevención:
 
